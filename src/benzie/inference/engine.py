@@ -12,6 +12,7 @@ from typing import Protocol
 
 from benzie.inference.server import LocalServerProcess, ServerConfig
 from benzie.inference.stream import GenerationEvent, StreamError, iter_events
+from benzie.inference.sampling import SamplingOptions
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +28,12 @@ class InferenceCancelled(InferenceError):
 class InferenceEngine(Protocol):
     def start(self, *, timeout: float = 120) -> None: ...
     def generate(self, prompt: str, *, system_prompt: str, max_tokens: int = 128,
-                 temperature: float = 0.7, timeout: float = 120) -> str: ...
+                 temperature: float = 0.7, timeout: float = 120,
+                 sampling: SamplingOptions | None = None) -> str: ...
     def generate_stream(self, prompt: str, *, system_prompt: str, max_tokens: int = 128,
                         temperature: float = 0.7, timeout: float = 120,
-                        history: list[dict[str, str]] | None = None) -> Generator[GenerationEvent, None, None]: ...
+                        history: list[dict[str, str]] | None = None,
+                        sampling: SamplingOptions | None = None) -> Generator[GenerationEvent, None, None]: ...
     def close(self) -> None: ...
     def cancel(self) -> None: ...
 
@@ -133,7 +136,7 @@ class LlamaServerEngine:
             raise
 
     def _generation_payload(self, prompt: str, system_prompt: str, max_tokens: int,
-                            temperature: float, timeout: float) -> dict:
+                            temperature: float, timeout: float, sampling: SamplingOptions | None = None) -> dict:
         _valid_timeout(timeout)
         self._check_cancelled()
         if not isinstance(prompt, str) or not prompt.strip() or not isinstance(system_prompt, str):
@@ -144,16 +147,20 @@ class LlamaServerEngine:
             raise ValueError("Temperature harus berada pada rentang 0–2.")
         if self._model_id is None or not self._server.is_running:
             raise InferenceError("Model lokal belum siap.")
-        return {
+        payload = {
             "model": self._model_id,
             "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
             "max_tokens": max_tokens, "temperature": temperature, "stream": False,
             "chat_template_kwargs": {"enable_thinking": False},
         }
+        if sampling is not None:
+            payload.update(sampling.payload())
+        return payload
 
     def generate(self, prompt: str, *, system_prompt: str, max_tokens: int = 128,
-                 temperature: float = 0.7, timeout: float = 120) -> str:
-        payload = self._generation_payload(prompt, system_prompt, max_tokens, temperature, timeout)
+                 temperature: float = 0.7, timeout: float = 120,
+                 sampling: SamplingOptions | None = None) -> str:
+        payload = self._generation_payload(prompt, system_prompt, max_tokens, temperature, timeout, sampling)
         logger.info("Generation dimulai")
         try:
             status, data = self._request("POST", "/v1/chat/completions", timeout=timeout, payload=payload)
@@ -174,7 +181,7 @@ class LlamaServerEngine:
         logger.info("Generation selesai")
         return content
 
-    def _conversation_payload(self, payload: dict, history: list[dict[str, str]], timeout: float) -> dict:
+    def _add_history(self, payload: dict, history: list[dict[str, str]]) -> None:
         if not isinstance(history, list) or len(history) % 2:
             raise ValueError("Konteks harus berisi pasangan pesan selesai.")
         messages = []
@@ -187,14 +194,31 @@ class LlamaServerEngine:
         payload["messages"] = [payload["messages"][0], *messages, payload["messages"][-1]]
         if len(json.dumps(payload).encode("utf-8")) > 1024 * 1024:
             raise InferenceError("Percakapan terlalu panjang. Buat percakapan baru atau pendekkan pesan.")
-        # Gunakan formatter dan tokenizer runtime yang sama dengan generation.
+
+    def _format_prompt(self, payload: dict, timeout: float) -> str:
         self._check_cancelled()
         status, template = self._request("POST", "/apply-template", timeout=timeout, payload=payload)
         self._check_cancelled()
         if status != 200 or not isinstance(template, dict) or not isinstance(template.get("prompt"), str):
             raise InferenceError("Format konteks runtime tidak dapat diverifikasi.")
+        return template["prompt"]
+
+    def format_prompt(self, prompt: str, *, system_prompt: str,
+                      history: list[dict[str, str]] | None = None, timeout: float = 30) -> str:
+        """Diagnostik formatter runtime; pemanggil tetap wajib close engine.
+
+        Tidak dipanggil UI/logging. Gunakan input sintetis untuk laporan audit.
+        """
+        payload = self._generation_payload(prompt, system_prompt, 1, 0.0, timeout)
+        self._add_history(payload, history if history is not None else [])
+        return self._format_prompt(payload, timeout)
+
+    def _conversation_payload(self, payload: dict, history: list[dict[str, str]], timeout: float) -> dict:
+        self._add_history(payload, history)
+        formatted = self._format_prompt(payload, timeout)
+        # Formatter/tokenizer sama dengan generation, termasuk thinking off.
         status, result = self._request("POST", "/tokenize", timeout=timeout, payload={
-            "content": template["prompt"], "add_special": True, "parse_special": True,
+            "content": formatted, "add_special": True, "parse_special": True,
         })
         self._check_cancelled()
         tokens = result.get("tokens") if isinstance(result, dict) else None
@@ -207,13 +231,14 @@ class LlamaServerEngine:
 
     def generate_stream(self, prompt: str, *, system_prompt: str, max_tokens: int = 128,
                         temperature: float = 0.7, timeout: float = 120,
-                        history: list[dict[str, str]] | None = None) -> Generator[GenerationEvent, None, None]:
+                        history: list[dict[str, str]] | None = None,
+                        sampling: SamplingOptions | None = None) -> Generator[GenerationEvent, None, None]:
         """Iterator GenerationEvent; pemanggil harus close iterator bila berhenti dini.
 
         Early close/error menghentikan runtime. Iterasi sukses membiarkan model
         siap untuk request berikutnya. Timeout berlaku per operasi I/O.
         """
-        payload = self._generation_payload(prompt, system_prompt, max_tokens, temperature, timeout)
+        payload = self._generation_payload(prompt, system_prompt, max_tokens, temperature, timeout, sampling)
         if history is not None:
             try:
                 payload = self._conversation_payload(payload, history, timeout)

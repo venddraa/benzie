@@ -63,6 +63,11 @@ dengan marker dan batas sesi terlihat. Tidak menulis draf ke history atau model.
 Pesan/draf tetap, title/updated_at disimpan atomik. 219 tests PASS dan preview
 minimum diperiksa; manual/review pending. Tidak mengubah model/sampling.
 
+2026-11-11 Q1: atas laporan kualitas buruk dan persetujuan pengguna, fokus kembali
+ke template/sampling. Audit source/metadata dan runner dua profil eksplisit siap
+(237 tests PASS); native pending karena socket sesi asisten ditolak. Desktop
+belum diganti. Konteks tanggal lokal dipisahkan ke checkpoint berikutnya.
+
 M2 dibagi menjadi langkah kecil: lifecycle proses → setup runtime/model yang
 dipatok → health check dan prompt/response → benchmark. Masing-masing langkah
 diuji, dilaporkan, lalu pengguna dapat commit/push sebelum melanjutkan.

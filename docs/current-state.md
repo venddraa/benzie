@@ -1,11 +1,31 @@
 # Status sekarang
 
-Terakhir diperbarui: 2026-11-04.
+Terakhir diperbarui: 2026-11-11.
 
 Status: **V0.1 selesai secara fungsional**, checkpoint penutup di-commit 9be42cd.
-Aktif: **UI4 — ubah judul percakapan**, menunggu review/manual pengguna.
+Aktif: **Q1 — diagnosis template/sampling**, atas persetujuan pengguna.
 
-## Checkpoint terbaru — UI4
+## Checkpoint terbaru — Q1
+
+- UI4 di-commit 1b46aaa. Pengguna melaporkan respons ngaco/pertukaran nama dan
+  menyetujui fokus kualitas sebelum fitur UI berikutnya.
+- Config default masih 0.6B Q8_0; metadata GGUF menunjukkan Qwen3 Instruct dan
+  chat template tersedia. Binary/source menyatakan Jinja enabled secara default;
+  --no-agent tidak mematikannya. Role payload terpisah; bukan bukti bug role.
+- Desktop temperature 0.7 berbeda dari benchmark 0. Source/default sampling dan
+  rekomendasi resmi dibandingkan; belum menentukan akar penyebab tunggal.
+- SamplingOptions opt-in dan format_prompt untuk audit ditambahkan ke adapter.
+  Script diagnose_qwen_chat.py memeriksa marker role runtime, lalu dua profil
+  sampling dengan seed yang sama pada tiga kasus sintetis. Default desktop,
+  system prompt, model, dan default benchmark E1 tetap.
+- 237 tests PASS. Native script gagal socket sesi asisten sebelum formatter;
+  hasil nyata menunggu terminal pengguna. Tidak ada dependency baru.
+- Detail/sumber/perintah: docs/chat-quality-diagnostics.md. Konteks tanggal
+  masih checkpoint terpisah; kualitas jawaban belum dinyatakan diperbaiki.
+- Usulan commit: `menambah audit template dan uji sampling chat`.
+  Belum commit/push; tunggu laporan diagnostik dan review.
+
+## Checkpoint sebelumnya — UI4
 
 - UI3 di-commit d09cabe. Sidebar memiliki Ubah judul dan shortcut F2 untuk
   history aktif yang sudah memiliki pesan. Tetap tersedia tanpa model, dikunci
@@ -515,7 +535,7 @@ Qwen3-0.6B hanya disetujui sebagai smoke test Milestone 2, bukan model utama.
 ## Gerbang review
 
 Tidak commit/push sebelum pengguna review dan menyetujui.
-Usulan pesan commit UI4: `menambah pengubahan judul percakapan`.
+Usulan pesan commit Q1: `menambah audit template dan uji sampling chat`.
 Pengguna meminta perintah siap salin untuk commit/push dan menjalankan push
 sendiri. Acceptance M5.3 dikonfirmasi pengguna; pengguna meminta evaluasi lanjut.
-Tunggu review UI4. Eksperimen sampling ditunda sesuai prioritas pengguna.
+Tunggu hasil/review Q1 sebelum mengubah sampling desktop atau kandidat model.

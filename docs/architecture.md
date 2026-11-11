@@ -25,6 +25,12 @@ memperbarui title/updated_at transaksional setelah ada pesan user. UI tombol/F2
 dengan validasi, tanpa SQL di widget atau perubahan pesan/draf. Tooltip judul
 memakai template Qt berisi teks yang sudah di-escape. Tidak ada migrasi baru.
 
+Q1: SamplingOptions pada inference/sampling.py adalah opsi sampling tervalidasi
+yang hanya masuk payload saat diberikan pemanggil. Default desktop tetap.
+LlamaServerEngine.format_prompt mengekspos formatter yang sama untuk diagnostik
+sintetis, tidak menjadi bagian UI/logging. Runtime-specific audit/script tidak
+mengunci identitas Benzie ke model Qwen. E1 mempertahankan konfigurasi defaultnya.
+
 M5.2 menambahkan installer shortcut development scripts/desktop_launcher.py.
 Desktop entry per-user menunjuk interpreter .venv absolut (tanpa resolve
 symlink interpreter agar venv tetap berlaku), argumen -m benzie, Terminal=false,

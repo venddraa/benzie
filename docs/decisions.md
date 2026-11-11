@@ -150,3 +150,11 @@ sampling. Gunakan Widgets yang sudah ada dan stylesheet kecil, tanpa framework
 atau font baru. Transcript QTextEdit memberi jarak/warna pada heading; isi
 tetap insertText agar HTML dari model tidak menjadi konten aktif. Composer
 multiline memakai Enter/Shift+Enter yang terlihat di petunjuk. Core tetap Qt-free.
+
+## 012 — Diagnosis kualitas sebelum mengganti default (2026-11-11)
+
+Audit formatter runtime dan uji profil sampling opt-in dengan seed tercatat,
+tanpa mengubah desktop/E1 terlebih dahulu. Jinja memang default enabled pada
+binary pinned; jangan menambahkan flag atas diagnosis yang salah. Bedakan
+benchmark greedy dari desktop temperature 0.7. Hanya fixture sintetis, tanpa
+cloud judge atau history pengguna. Tanggal lokal menjadi checkpoint terpisah.

@@ -19,6 +19,7 @@ from benzie.core.prompts import SYSTEM_PROMPT
 from benzie.inference.benchmark import process_resources, system_memory
 from benzie.inference.engine import InferenceError, LlamaServerEngine
 from benzie.inference.server import RuntimeStartError, ServerConfig
+from benzie.inference.sampling import SamplingOptions
 
 SUITE = Path(__file__).with_name("evaluation_cases.json")
 
@@ -31,7 +32,8 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def evaluate_case(case, engine, *, resource_reader=process_resources):
+def evaluate_case(case, engine, *, resource_reader=process_resources, temperature=0.0,
+                  sampling: SamplingOptions | None = None):
     row = {"id": case["id"], "prompt": case["prompt"], "history": case.get("history", []),
            "criteria": case["criteria"], "status": "error", "answer": "", "manual_score": None}
     try:
@@ -43,7 +45,8 @@ def evaluate_case(case, engine, *, resource_reader=process_resources):
         generation_started = time.perf_counter()
         with closing(engine.generate_stream(
             case["prompt"], system_prompt=SYSTEM_PROMPT, history=case.get("history", []),
-            max_tokens=256, temperature=0.0, timeout=60,
+            max_tokens=256, temperature=temperature, timeout=60,
+            **({"sampling": sampling} if sampling is not None else {}),
         )) as events:
             for event in events:
                 if event.text:

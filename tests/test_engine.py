@@ -8,6 +8,34 @@ import pytest
 from benzie.inference.engine import InferenceCancelled, InferenceError, LlamaServerEngine
 from benzie.inference.server import LocalServerProcess, ServerConfig
 from benzie.inference.stream import GenerationEvent
+from benzie.inference.sampling import SamplingOptions
+
+
+def test_explicit_sampling_is_sent_without_changing_default_payload(engine, streaming_transport):
+    client, _ = engine
+    client.start()
+    options = SamplingOptions(top_p=0.8, top_k=20, min_p=0, seed=42)
+    list(client.generate_stream("Halo", system_prompt="Benzie", sampling=options))
+    payload = json.loads(streaming_transport[0].request.call_args.kwargs["body"])
+    assert {key: payload[key] for key in options.payload()} == options.payload()
+    assert payload["temperature"] == 0.7
+    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_format_prompt_uses_normal_message_roles_and_thinking_setting(engine):
+    client, process = engine
+    client.start()
+    client._request.side_effect = None
+    client._request.return_value = (200, {"prompt": "formatted prompt"})
+    history = [{"role": "user", "content": "Nama saya Nara"},
+               {"role": "assistant", "content": "Baik"}]
+    assert client.format_prompt("Siapa namaku?", system_prompt="Benzie", history=history) == "formatted prompt"
+    payload = client._request.call_args.kwargs["payload"]
+    assert client._request.call_args.args[1] == "/apply-template"
+    assert payload["messages"] == [{"role": "system", "content": "Benzie"}, *history,
+                                    {"role": "user", "content": "Siapa namaku?"}]
+    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+    process.stop.assert_not_called()
 
 
 def test_context_uses_runtime_template_tokenizer_and_preserves_roles(engine, streaming_transport):
